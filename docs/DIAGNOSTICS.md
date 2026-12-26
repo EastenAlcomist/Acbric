@@ -2,7 +2,7 @@
 
 **English** | [中文](DIAGNOSTICS.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. The public snapshot API and in-game tools are documented in [DEVELOPER_TOOLS.md](DEVELOPER_TOOLS.md). File layouts are internal diagnostic formats, not stable MOD APIs.
+Applies to `acbric_api 0.3.10`. The public snapshot API and in-game tools are documented in [DEVELOPER_TOOLS.md](DEVELOPER_TOOLS.md). File layouts are internal diagnostic formats, not stable MOD APIs.
 
 External-install preflight runs before game discovery. Failures write temporary reports; successful preflight reports are copied into the instance. External mode requires a recognized version and complete code fingerprints and rejects duplicate ordinary game classes. Preflight success does not establish startup or compatibility.
 
@@ -29,6 +29,8 @@ game/logs/acbric/<session UUID>/
 ```
 
 The console prints the directory. Both reports include the same session ID. They are UTF-8 local files; nothing is uploaded. Reports are retained without automatic pruning. Close the game before manually removing old session directories. The internal schema and session system property are diagnostic implementation details, not stable mod APIs.
+
+Both the launcher diagnostic export and the in-game diagnostic export include the active data folder's native `log.txt` as a bounded snapshot (at most 1 MiB). In-game exports place it at ZIP root as `log.txt`; launcher exports place it at `logs/log.txt`. Missing, linked or oversized logs are marked unavailable without blocking other diagnostic files. Launcher export reads the selected shared or isolated effective data directory; in-game export captures the fixed game-directory path on the game thread before background I/O.
 
 `launch.properties` is written before Fabric dependency resolution. It records Java version, process ID, game version/source, ordered archive hashes, fingerprint, warnings and launch phase:
 

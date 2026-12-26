@@ -4,6 +4,7 @@ package net.fabricacs.acbric;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
 import java.util.zip.ZipFile;
@@ -20,6 +21,9 @@ public final class PlayerLauncherRegression {
     }
     public static int run(Path root) throws Exception {
         checks = 0;
+        String previousVanilla = System.getProperty(PlayerEnvironment.VANILLA_PROPERTY);
+        Path vanillaData = Files.createDirectories(root.resolve("vanilla-data"));
+        System.setProperty(PlayerEnvironment.VANILLA_PROPERTY, vanillaData.toString());
         Path game = ExternalInstallRegression.installation(root.resolve("游戏 & install"));
         Path bundle = InstanceSetupRegression.bundle(root.resolve("Acbric & 中文"));
         Files.writeString(bundle.resolve("Acbric.exe"), "fixture");
@@ -56,20 +60,48 @@ public final class PlayerLauncherRegression {
         check(!LauncherDiagnostics.friendly(new IOException("secret-native-path"), true).contains("secret-native-path"), "normal error does not expose stack or path");
         check(LauncherDiagnostics.friendly(new IOException("SETUP_PUBLISH_DENIED"), false).contains("saved"), "English friendly save failure available");
         Path secret = Files.writeString(ready.instance().resolve("userdata/private-save.txt"), "never-export-this");
-        Path report = root.resolve("diagnostics.zip"); diagnostics.export(report, ready.instance());
+        Path activeData = service.environment(ready).dataDir();
+        Files.writeString(activeData.resolve("log.txt"), "vanilla-game-log");
+        Path isolatedData = ready.instance().resolve("userdata");
+        Files.createDirectories(isolatedData);
+        Files.writeString(isolatedData.resolve("log.txt"), "instance-game-log");
+        Path report = root.resolve("diagnostics.zip"); diagnostics.export(report, ready.instance(), activeData);
         try (ZipFile zip = new ZipFile(report.toFile())) {
             check(zip.getEntry("about.txt") != null && zip.stream().anyMatch(e -> e.getName().startsWith("logs/")), "diagnostics export includes logs and version");
+            check(new String(zip.getInputStream(zip.getEntry("logs/log.txt")).readAllBytes(), StandardCharsets.UTF_8).equals("vanilla-game-log"),
+                    "diagnostics export includes the selected effective data folder's log.txt");
             check(zip.stream().noneMatch(e -> e.getName().contains("userdata") || e.getName().contains("private-save")), "diagnostics export excludes saves");
         }
         byte[] firstReport = Files.readAllBytes(report);
-        reject("FileAlreadyExists", () -> diagnostics.export(report, ready.instance()));
+        reject("FileAlreadyExists", () -> diagnostics.export(report, ready.instance(), activeData));
         check(java.util.Arrays.equals(firstReport, Files.readAllBytes(report)) && Files.readString(secret).equals("never-export-this"), "existing report and saves are not overwritten");
+        Path isolatedReport = root.resolve("diagnostics-isolated.zip"); diagnostics.export(isolatedReport, ready.instance(), isolatedData);
+        try (ZipFile zip = new ZipFile(isolatedReport.toFile())) {
+            check(new String(zip.getInputStream(zip.getEntry("logs/log.txt")).readAllBytes(), StandardCharsets.UTF_8).equals("instance-game-log"),
+                    "isolated environment exports its own active log.txt");
+        }
+        Path noLogData = Files.createDirectories(root.resolve("no-log-data"));
+        Path noLogReport = root.resolve("diagnostics-no-log.zip"); diagnostics.export(noLogReport, ready.instance(), noLogData);
+        try (ZipFile zip = new ZipFile(noLogReport.toFile())) {
+            check(zip.getEntry("logs/log.txt") == null && new String(zip.getInputStream(zip.getEntry("about.txt")).readAllBytes(), StandardCharsets.UTF_8).contains("unavailable"),
+                    "missing game log is reported without blocking other diagnostics");
+        }
+        Path largeLogData = Files.createDirectories(root.resolve("large-log-data"));
+        Files.write(largeLogData.resolve("log.txt"), new byte[1024 * 1024 + 7]);
+        Path largeLogReport = root.resolve("diagnostics-large-log.zip"); diagnostics.export(largeLogReport, ready.instance(), largeLogData);
+        try (ZipFile zip = new ZipFile(largeLogReport.toFile())) {
+            check(zip.getEntry("logs/log.txt").getSize() == 1024 * 1024
+                            && new String(zip.getInputStream(zip.getEntry("about.txt")).readAllBytes(), StandardCharsets.UTF_8).contains("truncated"),
+                    "oversized game log is bounded and marked as truncated");
+        }
         Files.writeString(bundle.resolve("maintenance.ps1"), "fixture"); Files.writeString(bundle.resolve("player-maintenance.ps1"), "fixture");
         Path job = service.maintenance(report, false, "en");
         String request = Files.readString(job.resolve("request.json"));
         check(request.contains("\"parent\":" + ProcessHandle.current().pid()) && request.contains("\"restore\":false") && request.contains("\"language\":\"en\""), "maintenance handoff records parent and chosen action as data");
         check(Files.readString(job.resolve("maintenance.ps1")).equals("fixture"), "maintenance executes from independent temporary copy");
         ui(root, game);
+        if (previousVanilla == null || previousVanilla.isEmpty()) System.clearProperty(PlayerEnvironment.VANILLA_PROPERTY);
+        else System.setProperty(PlayerEnvironment.VANILLA_PROPERTY, previousVanilla);
         return checks;
     }
 

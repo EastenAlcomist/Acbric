@@ -2,7 +2,7 @@
 
 **English** | [中文](SHARED_RULES.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. MODs may explicitly declare gameplay rules. New multiplayer campaigns require matching code **and** local acceptance of the host's rule snapshot before preparation/start. New campaigns freeze the selected values before world generation. Resumed campaigns use their saved values. The framework does not overwrite configuration files or synchronize arbitrary fields, commands or running state.
+Applies to `acbric_api 0.3.10`. MODs may explicitly declare gameplay rules. New multiplayer campaigns require matching code **and** local acceptance of the host's rule snapshot before preparation/start. New campaigns freeze the selected values before world generation. Resumed campaigns use their saved values. The framework does not overwrite configuration files or synchronize arbitrary fields, commands or running state.
 
 ## Declare and read
 

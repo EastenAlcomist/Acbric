@@ -1,6 +1,6 @@
 # Shared UI components
 
-[中文](UI.zh-CN.md) · Applies to `acbric_api 0.3.8`
+[中文](UI.zh-CN.md) · Applies to `acbric_api 0.3.10`
 
 Framework MOD details and feature MODs use the same native fonts, panels, buttons and toggles. Combat command-panel controls are a separate native surface; see [command-panel UI](COMMAND_PANEL_UI.md). Explicitly declared settings forms are documented in the [settings API](SETTINGS.md).
 

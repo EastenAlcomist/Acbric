@@ -1,6 +1,6 @@
 # Developer documentation map
 
-[中文](DEVELOPMENT.zh-CN.md) · Current source/API: **0.3.8**.
+[中文](DEVELOPMENT.zh-CN.md) · Current source/API: **0.3.10**.
 
 Topic documents define current behavior; changelogs and historical snapshots do not replace current contracts. New public interfaces need matching English/Chinese documentation, an example and bounded failure behavior.
 

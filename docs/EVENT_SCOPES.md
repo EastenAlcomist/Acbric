@@ -2,7 +2,7 @@
 
 **English** | [中文](EVENT_SCOPES.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. `AcbricModContext.eventScope(name)` creates a `net.fabricacs.api.event.EventScope` that groups subscriptions and attributes callback failures to a MOD, event and purpose. MODs close scopes explicitly; the framework does not infer application, screen or campaign lifetime.
+Applies to `acbric_api 0.3.10`. `AcbricModContext.eventScope(name)` creates a `net.fabricacs.api.event.EventScope` that groups subscriptions and attributes callback failures to a MOD, event and purpose. MODs close scopes explicitly; the framework does not infer application, screen or campaign lifetime.
 
 ## Usage
 

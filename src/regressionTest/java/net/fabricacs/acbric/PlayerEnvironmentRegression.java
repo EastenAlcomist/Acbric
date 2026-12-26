@@ -56,6 +56,7 @@ public final class PlayerEnvironmentRegression {
         try {
             sharing(root, service, ready, game, instance, vanilla, javaMods);
             isolation(service, ready, game, instance, vanilla, javaMods);
+            cache(service, ready, game, instance);
             ui(root, game, vanilla);
         } finally {
             if (previous == null || previous.isEmpty()) System.clearProperty(PlayerEnvironment.VANILLA_PROPERTY);
@@ -186,6 +187,45 @@ public final class PlayerEnvironmentRegression {
         check(singleModRoot(javaMods, game), "isolated native MOD scanning uses the framework MOD folder");
 
         check(service.isolatePreview(ready).empty() && service.isolate(ready).backup() == null, "isolating again is a no-op and creates no backup");
+
+        // 只同步设计：只镜像 ships/buildings/landships；存档、战役、录像、设置与 MOD 全部保持不动。
+        Files.writeString(userdata.resolve("saves/Catsworth/1.json"), "isolated save");
+        write(userdata, "recordings/local.json", "local recording");
+        write(userdata, "prefs.json", "isolated settings");
+        Files.writeString(javaMods.resolve("SomeMod/info.json"), "isolated mod");
+        write(userdata, "ships/Extra/old.json", "extra design");
+        write(vanilla, "ships/T1/fleet.json", "fleet-v2");
+        write(vanilla, "buildings/Iron Fort.json", "building-v2");
+        write(vanilla, "landships/New Landship.json", "new landship");
+        var designPreview = service.designsPreview(ready);
+        check(designPreview.copy() == 3 && designPreview.remove() == 1 && designPreview.source().equals(vanilla),
+                "design-only preview counts only changed/new and extra design items");
+        check(Files.readString(userdata.resolve("ships/T1/fleet.json")).equals("fleet")
+                        && Files.exists(userdata.resolve("ships/Extra/old.json")),
+                "design-only preview writes nothing");
+        var designResult = service.syncDesigns(ready);
+        check(designResult.copy() == 3 && designResult.remove() == 1 && designResult.backup() != null,
+                "design-only sync mirrors the three design folders and creates a backup");
+        check(Files.readString(userdata.resolve("ships/T1/fleet.json")).equals("fleet-v2")
+                        && Files.readString(userdata.resolve("buildings/Iron Fort.json")).equals("building-v2")
+                        && Files.readString(userdata.resolve("landships/New Landship.json")).equals("new landship")
+                        && !Files.exists(userdata.resolve("ships/Extra"))
+                        && Files.isRegularFile(designResult.backup().resolve("userdata/ships/Extra/old.json")),
+                "design-only sync updates vanilla designs, removes extra designs and keeps a backup");
+        check(Files.readString(userdata.resolve("saves/Catsworth/1.json")).equals("isolated save")
+                        && Files.readString(userdata.resolve("recordings/local.json")).equals("local recording")
+                        && Files.readString(userdata.resolve("prefs.json")).equals("isolated settings")
+                        && Files.readString(javaMods.resolve("SomeMod/info.json")).equals("isolated mod")
+                        && Files.readString(vanilla.resolve("saves/Catsworth/1.json")).equals("new save"),
+                "design-only sync leaves saves, recordings, settings, MODs and vanilla data untouched");
+        check(service.designsPreview(ready).empty() && service.syncDesigns(ready).backup() == null,
+                "repeating design-only sync is a no-op and creates no backup");
+        try (var sharedMods = ExternalMods.open(javaMods, game, instance)) {
+            check(service.designsPreview(ready).empty() && service.syncDesigns(ready).backup() == null,
+                    "design-only sync does not require the shared MOD lock");
+        }
+        Files.writeString(javaMods.resolve("SomeMod/info.json"), "some mod v2");
+        Files.delete(userdata.resolve("recordings/local.json"));
         Files.delete(vanilla.resolve("recordingsArchive/old.json"));
         Files.delete(vanilla.resolve("recordingsArchive"));
         check(service.isolatePreview(ready).remove() == 1 && service.isolate(ready).remove() == 1 && !Files.exists(userdata.resolve("recordingsArchive")), "a category missing from vanilla clears the instance copy");
@@ -197,6 +237,8 @@ public final class PlayerEnvironmentRegression {
             reject("INSTANCE_BUSY", () -> service.isolate(ready));
         }
         check(service.environment(ready).shared() && Files.readString(userdata.resolve("saves/Catsworth/1.json")).equals("new save"), "a failed mirror keeps the previous environment and data");
+        reject("DESIGN_SYNC_SHARED", () -> service.designsPreview(ready));
+        reject("DESIGN_SYNC_SHARED", () -> service.syncDesigns(ready));
 
         PlayerEnvironment.write(instance, PlayerEnvironment.isolated(instance, javaMods, game));
         Path kept = userdata.resolve("saves/Catsworth/1.json");
@@ -207,11 +249,38 @@ public final class PlayerEnvironmentRegression {
         reject("SETUP_REQUIRED", () -> service.isolate(new PlayerLauncherService.State(instance, game, false)));
     }
 
+    /** 派生纹理缓存：统计有界范围、实例锁保护、只删 v1 目录，并保留实例其他数据。 */
+    private static void cache(PlayerLauncherService service, PlayerLauncherService.State ready, Path game, Path instance) throws Exception {
+        Path cache = instance.resolve("cache/game-textures/v1");
+        write(cache, "hash-a/images/ship.png", "image-content");
+        write(cache, "hash-a/generated/ship.png.tex", "raw-image-bytes");
+        Path readOnly = cache.resolve("hash-a/generated/ship.png.tex");
+        readOnly.toFile().setWritable(false);
+        write(instance, "userdata/saves/cache-keep.txt", "keep");
+        var stats = service.textureCacheStats(ready);
+        check(stats.files() == 2 && stats.bytes() == 28 && !stats.empty(), "texture cache stats count only files and bytes in v1");
+        try (var lease = ExternalPreflight.InstanceLease.open(game, instance)) {
+            reject("INSTANCE_BUSY", () -> service.clearTextureCache(ready));
+        }
+        check(Files.isRegularFile(readOnly), "busy texture cache clear leaves every file untouched");
+        var cleared = service.clearTextureCache(ready);
+        check(cleared.equals(stats) && !Files.exists(cache) && Files.readString(instance.resolve("userdata/saves/cache-keep.txt")).equals("keep"),
+                "texture cache clear removes only the v1 cache tree, including read-only files");
+        check(service.textureCacheStats(ready).empty(), "texture cache reports empty after clear");
+        Files.createDirectories(cache.getParent());
+        Files.writeString(cache, "not-a-directory");
+        reject("CACHE_TREE_INVALID", () -> service.clearTextureCache(ready));
+        check(Files.readString(cache).equals("not-a-directory"), "unexpected cache root is preserved instead of recursively deleted");
+        Files.delete(cache);
+    }
+
     /** 真实首页：一键同步只识别不复制；设置里有环境隔离，执行后状态切到副本。 */
     private static void ui(Path root, Path game, Path vanilla) throws Exception {
         Path framework = InstanceSetupRegression.bundle(root.resolve("UI/Acbric"));
         Files.writeString(framework.resolve("Acbric.exe"), "fixture");
         String[] reported = {null}; String[] planText = {null}; int[] confirms = {0};
+        String[] designReported = {null}; String[] designPlanText = {null}; int[] designConfirms = {0};
+        String[] cachePlanText = {null}; int[] cacheConfirms = {0};
         var service = new PlayerLauncherService(framework) {
             List<Path> discover() { return List.of(game); }
             int launch() { return 0; }
@@ -222,10 +291,14 @@ public final class PlayerEnvironmentRegression {
             panel[0] = new PlayerLauncherPanel(service, diagnostics, job -> {}) {
                 boolean confirmIsolation(String plan) { confirms[0]++; planText[0] = plan; return true; }
                 void reportIsolation(String summary) { reported[0] = summary; }
+                boolean confirmDesigns(String plan) { designConfirms[0]++; designPlanText[0] = plan; return true; }
+                void reportDesigns(String summary) { designReported[0] = summary; }
+                boolean confirmTextureCache(String plan) { cacheConfirms[0]++; cachePlanText[0] = plan; return true; }
             };
             check(panel[0].sync.getText().equals("一键同步") && !panel[0].sync.isEnabled(), "the home offers sync and keeps it disabled before setup");
             check(footerFits(panel[0]), "footer buttons still fit the home width");
-            check(List.of(panel[0].settingsOptions()).contains("环境隔离"), "settings offer environment isolation in Chinese");
+            check(List.of(panel[0].settingsOptions()).containsAll(List.of("环境隔离", "只同步设计", "清理纹理缓存")),
+                    "settings offer isolation, design sync and texture cache maintenance in Chinese");
             panel[0].refresh();
         });
         await(panel[0]);
@@ -244,22 +317,57 @@ public final class PlayerEnvironmentRegression {
         });
         await(panel[0]);
         SwingUtilities.invokeAndWait(() -> {
-            check(panel[0].sync.getText().equals("Sync now") && List.of(panel[0].settingsOptions()).contains("Environment isolation"), "the sync button and isolation entry translate");
+            check(panel[0].sync.getText().equals("Sync now")
+                            && List.of(panel[0].settingsOptions()).containsAll(List.of("Environment isolation", "Sync designs only", "Clear texture cache")),
+                    "the sync button and maintenance entries translate");
             panel[0].isolateEnvironment();
         });
         await(panel[0]);
         await(panel[0]);
+        Path[] instance = {null};
         SwingUtilities.invokeAndWait(() -> {
             Path userdata = panel[0].state.instance().resolve("userdata");
             check(confirms[0] == 1 && planText[0].toLowerCase().contains("isolation") && planText[0].contains(vanilla.toString()), "isolation asks once and shows what will happen");
             check(reported[0] != null && reported[0].contains("Isolated") && read(userdata.resolve("saves/Catsworth/1.json")).equals("new save"), "confirmed isolation mirrors the data and reports it: " + reported[0]);
             check(panel[0].status.getText().contains("Isolated"), "the home shows the isolated environment");
+            instance[0] = panel[0].state.instance();
+        });
+        Path uiUserdata = instance[0].resolve("userdata");
+        Files.writeString(uiUserdata.resolve("saves/Catsworth/1.json"), "ui isolated save");
+        write(vanilla, "ships/T1/fleet.json", "fleet-ui");
+        write(vanilla, "landships/UI Landship.json", "ui landship");
+        write(uiUserdata, "ships/UI Extra/old.json", "extra ui design");
+        SwingUtilities.invokeAndWait(() -> panel[0].syncDesignsOnly());
+        await(panel[0]);
+        await(panel[0]);
+        SwingUtilities.invokeAndWait(() -> {
+            check(designConfirms[0] == 1 && designPlanText[0].contains("2 files") && designPlanText[0].contains("1 extra")
+                            && designPlanText[0].contains("ships") && designPlanText[0].contains("landships"),
+                    "design sync asks once and lists only ship/building/landship scope");
+            check(designReported[0] != null && designReported[0].contains("Designs synced") && designReported[0].contains("untouched")
+                            && read(uiUserdata.resolve("saves/Catsworth/1.json")).equals("ui isolated save")
+                            && !Files.exists(uiUserdata.resolve("ships/UI Extra")),
+                    "confirmed design sync updates designs and leaves saves untouched: " + designReported[0]);
+        });
+        Path cacheRoot = instance[0].resolve("cache/game-textures/v1");
+        write(cacheRoot, "ui/images/a.png", "1234");
+        write(cacheRoot, "ui/generated/a.png.tex", "12345");
+        SwingUtilities.invokeAndWait(() -> panel[0].clearTextureCache());
+        await(panel[0]);
+        await(panel[0]);
+        SwingUtilities.invokeAndWait(() -> {
+            check(cacheConfirms[0] == 1 && cachePlanText[0].contains("2 files") && cachePlanText[0].contains("9 B")
+                            && cachePlanText[0].contains("closed"),
+                    "texture cache clear previews file count, size and closed-game requirement");
+            check(panel[0].status.getText().contains("Cleared 2 texture cache files") && !Files.exists(cacheRoot)
+                            && read(uiUserdata.resolve("saves/Catsworth/1.json")).equals("ui isolated save"),
+                    "confirmed texture cache clear reports the removal and preserves saves");
             panel[0].sync.doClick();
         });
         await(panel[0]);
         SwingUtilities.invokeAndWait(() -> {
             check(panel[0].status.getText().contains("nothing copied"), "sharing again only records the vanilla paths: " + panel[0].status.getText());
-            check(read(panel[0].state.instance().resolve("userdata/saves/Catsworth/1.json")).equals("new save"), "the isolated copy is kept after going back to sharing");
+            check(read(panel[0].state.instance().resolve("userdata/saves/Catsworth/1.json")).equals("ui isolated save"), "the isolated copy is kept after going back to sharing");
         });
     }
 

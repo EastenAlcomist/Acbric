@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-Current development version: **0.3.8**. Players start with setup, MOD authors with the development workflow, and framework contributors with the build guide. Build commands assume the repository root as the working directory.
+Current development version: **0.3.10**. Players start with setup, MOD authors with the development workflow, and framework contributors with the build guide. Build commands assume the repository root as the working directory.
 
 Topic documents define current behavior; changelogs and historical snapshots record earlier states. Game content, user configuration and test outputs are not documentation source.
 

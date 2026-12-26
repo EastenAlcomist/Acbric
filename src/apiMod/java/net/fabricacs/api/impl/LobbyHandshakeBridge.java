@@ -80,7 +80,13 @@ public final class LobbyHandshakeBridge implements AutoCloseable {
         }
     }
     private void send(String text) {
-        if (connection != null && readyConnection) connection.sendMessageRawWithSizeCheck(new JSONObject(text));
+        boolean sent = false;
+        if (connection != null && readyConnection) try {
+            sent = connection.sendMessageRawWithSizeCheck(new JSONObject(text));
+        } catch (RuntimeException ex) {
+            System.err.println("[Acbric Lobby] handshake send failed: " + ex);
+        }
+        if (!sent && gate.sendRejected(text, room, now())) syncInvalidation();
     }
     private void syncInvalidation() {
         if (invalidation != gate.invalidation()) invalidation = gate.invalidation();
@@ -298,6 +304,7 @@ public final class LobbyHandshakeBridge implements AutoCloseable {
             case CODE_MATCH -> gate.canReady(now()) ? (zh ? "代码一致" : "Code match") : (zh ? "等待房主确认" : "Waiting for host");
             case DIFFERENT -> zh ? "代码不同" : "Code differs";
             case UNVERIFIABLE -> zh ? "无法验证" : "Unverifiable";
+            case SEND_REJECTED -> zh ? "握手报文发送失败（检查 maxNetworkSendBytes）" : "Handshake send failed (check maxNetworkSendBytes)";
             case TIMED_OUT -> zh ? "检查超时" : "Timed out";
             case ALONE -> zh ? "等待其他玩家" : "Waiting for peers";
             case IDLE -> zh ? "等待连接与房间" : "Waiting for room";

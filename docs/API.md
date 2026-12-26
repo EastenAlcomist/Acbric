@@ -4,7 +4,7 @@
 
 Current navigation: [development workflow](DEVELOPMENT.md), [command API](COMMANDS.md), [developer tools and diagnostics](DEVELOPER_TOOLS.md).
 
-Applies to **`acbric_api 0.3.8`**. This guide follows the current source; see the [changelog](CHANGELOG.md) for version changes.
+Applies to **`acbric_api 0.3.10`**. This guide follows the current source; see the [changelog](CHANGELOG.md) for version changes.
 
 - Installation, building and launching: [build guide](BUILDING.md).
 - UI event contract: [EVENTS.md](EVENTS.md).

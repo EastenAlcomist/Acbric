@@ -5,6 +5,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.nio.file.*;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -184,6 +185,42 @@ class PlayerLauncherPanel extends JPanel {
         });
     }
 
+    /** 只同步设计：仅镜像 ships/buildings/landships，写入前同样确认并保留备份。回归夹具直接调用。 */
+    void syncDesignsOnly() {
+        if (state == null || !state.ready()) return;
+        PlayerLauncherService.State selected = state;
+        work(text("正在比较设计文件…", "Comparing design files…"), () -> service.designsPreview(selected), value -> {
+            PlayerDataSync.Preview preview = (PlayerDataSync.Preview) value;
+            if (!confirmDesigns(designPlan(preview))) { render(); return; }
+            work(text("正在同步设计…", "Syncing designs…"), () -> service.syncDesigns(selected), done -> {
+                String summary = designSummary((PlayerDataSync.Result) done);
+                render();
+                status.setText(summary);
+                reportDesigns(summary);
+            });
+        });
+    }
+
+    /** 纹理缓存是游戏生成的可重建数据；清理前展示大小，并在实例锁内删除整棵 v1 缓存。 */
+    void clearTextureCache() {
+        if (state == null || !state.ready()) return;
+        PlayerLauncherService.State selected = state;
+        work(text("正在统计纹理缓存…", "Measuring texture cache…"), () -> service.textureCacheStats(selected), value -> {
+            PlayerLauncherService.TextureCache stats = (PlayerLauncherService.TextureCache) value;
+            if (stats.empty()) {
+                render();
+                status.setText(text("没有需要清理的纹理缓存。", "There is no texture cache to clear."));
+                return;
+            }
+            if (!confirmTextureCache(textureCachePlan(stats))) { render(); return; }
+            work(text("正在清理纹理缓存…", "Clearing texture cache…"), () -> service.clearTextureCache(selected), removed -> {
+                PlayerLauncherService.TextureCache cleared = (PlayerLauncherService.TextureCache) removed;
+                render();
+                status.setText(textureCacheSummary(cleared));
+            });
+        });
+    }
+
     /** 隔离前的确认；回归夹具覆盖为自动确认，普通界面始终询问。 */
     boolean confirmIsolation(String plan) {
         return JOptionPane.showConfirmDialog(this, plan, "Acbric", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
@@ -191,6 +228,16 @@ class PlayerLauncherPanel extends JPanel {
 
     /** 隔离结果的告知；回归夹具覆盖为记录文本，普通界面弹出一次说明。 */
     void reportIsolation(String summary) { JOptionPane.showMessageDialog(this, summary, "Acbric", JOptionPane.INFORMATION_MESSAGE); }
+
+    boolean confirmDesigns(String plan) {
+        return JOptionPane.showConfirmDialog(this, plan, "Acbric", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+    }
+
+    void reportDesigns(String summary) { JOptionPane.showMessageDialog(this, summary, "Acbric", JOptionPane.INFORMATION_MESSAGE); }
+
+    boolean confirmTextureCache(String plan) {
+        return JOptionPane.showConfirmDialog(this, plan, "Acbric", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+    }
 
     private String sharedSummary(PlayerEnvironment.Layout shared) {
         return text("已直接使用原版存档与模组（未复制文件）：" + shared.dataDir() + "；原版 MOD：" + shared.modsDir(),
@@ -222,6 +269,48 @@ class PlayerLauncherPanel extends JPanel {
                 : summary + "\n" + text("被覆盖或移除的内容已备份到：", "Overwritten or removed items were backed up to: ") + result.backup();
     }
 
+    private String designPlan(PlayerDataSync.Preview preview) {
+        return text(
+                "只同步设计会把原版设计单向镜像到这个隔离实例：\n"
+                        + "· 从原版复制或更新 " + preview.copy() + " 个文件\n"
+                        + "· 移除实例中多出的 " + preview.remove() + " 项（移除前先备份）\n\n"
+                        + "只涉及：ships、buildings、landships\n"
+                        + "原版数据：" + preview.source() + "\n"
+                        + "存档、战役、任务、录像、设置和 MOD 均不会改动。\n\n现在同步设计？",
+                "Sync designs only mirrors vanilla designs one way into this isolated instance:\n"
+                        + "· copy or update " + preview.copy() + " files from vanilla\n"
+                        + "· remove " + preview.remove() + " extra items from the instance (backed up first)\n\n"
+                        + "Folders only: ships, buildings, landships\n"
+                        + "Vanilla data: " + preview.source() + "\n"
+                        + "Saves, campaigns, missions, recordings, settings and MODs are untouched.\n\nSync designs now?");
+    }
+
+    private String designSummary(PlayerDataSync.Result result) {
+        String summary = text("已同步设计：复制或更新 " + result.copy() + " 个文件，移除 " + result.remove() + " 项。存档、战役、任务、录像、设置和 MOD 未改动。",
+                "Designs synced: " + result.copy() + " files copied or updated, " + result.remove() + " items removed. Saves, campaigns, missions, recordings, settings and MODs were untouched.");
+        return result.backup() == null ? summary
+                : summary + "\n" + text("被覆盖或移除的设计已备份到：", "Overwritten or removed designs were backed up to: ") + result.backup();
+    }
+
+    private String textureCachePlan(PlayerLauncherService.TextureCache stats) {
+        return text(
+                "将删除这个实例的全部游戏纹理缓存（" + stats.files() + " 个文件，" + size(stats.bytes()) + "）。\n"
+                        + "游戏必须已经关闭。存档、设计、设置和 MOD 不受影响；下次启动会按需重建，首次加载可能较慢。\n\n现在清理？",
+                "This deletes all game texture cache for this instance (" + stats.files() + " files, " + size(stats.bytes()) + ").\n"
+                        + "The game must be closed. Saves, designs, settings and MODs are unaffected; files are rebuilt on demand and the next launch may be slower.\n\nClear now?");
+    }
+
+    private String textureCacheSummary(PlayerLauncherService.TextureCache stats) {
+        return text("已清理 " + stats.files() + " 个纹理缓存文件，释放 " + size(stats.bytes()) + "。下次启动会按需重建。",
+                "Cleared " + stats.files() + " texture cache files and freed " + size(stats.bytes()) + ". They will be rebuilt on demand next launch.");
+    }
+
+    private static String size(long bytes) {
+        if (bytes >= 1024L * 1024L) return String.format(Locale.ROOT, "%.1f MiB", bytes / (1024.0 * 1024.0));
+        if (bytes >= 1024L) return String.format(Locale.ROOT, "%.1f KiB", bytes / 1024.0);
+        return bytes + " B";
+    }
+
     private <T> void work(String message, Callable<T> action, Consumer<T> complete) {
         Object token = new Object();
         again = () -> work(message, action, complete); pending = token;
@@ -245,9 +334,10 @@ class PlayerLauncherPanel extends JPanel {
         catch (Exception ex) { failed(ex); }
     }
 
-    /** 设置与维护的条目；单独成方法便于回归核对「环境隔离」在两种语言下都可达。 */
+    /** 设置与维护的条目；单独成方法便于回归核对各项在两种语言下都可达。 */
     String[] settingsOptions() {
         return new String[]{text("更换游戏位置", "Change game location"), text("环境隔离", "Environment isolation"),
+                text("只同步设计", "Sync designs only"), text("清理纹理缓存", "Clear texture cache"),
                 text("安装更新包", "Install update package"), text("恢复上一版", "Restore previous version"),
                 text("高级设置", "Advanced settings"), text("返回", "Back")};
     }
@@ -257,8 +347,10 @@ class PlayerLauncherPanel extends JPanel {
         int choice = JOptionPane.showOptionDialog(this, text("设置与维护", "Settings and maintenance"), "Acbric", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
         if (choice == 0) chooseGame();
         if (choice == 1) isolateEnvironment();
-        if (choice == 2 || choice == 3) maintenance(choice == 3);
-        if (choice == 4) {
+        if (choice == 2) syncDesignsOnly();
+        if (choice == 3) clearTextureCache();
+        if (choice == 4 || choice == 5) maintenance(choice == 5);
+        if (choice == 6) {
             JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), text("高级配置", "Advanced setup"), true);
             InstallerPanel advanced = new InstallerPanel(service.bundle); advanced.language.setSelectedIndex(language.getSelectedIndex());
             if (state != null) { advanced.instance.setText(state.instance().toString()); if (state.game() != null) advanced.game.setText(state.game().toString()); }
@@ -293,8 +385,17 @@ class PlayerLauncherPanel extends JPanel {
             if (JOptionPane.showConfirmDialog(this, text("报告包含日志和本机路径，不包含存档，也不会自动上传。继续导出？", "The report includes logs and local paths, but no saves. Nothing is uploaded automatically. Export it?"), "Acbric", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
             JFileChooser chooser = new JFileChooser(); chooser.setSelectedFile(new java.io.File("Acbric-diagnostics-" + System.currentTimeMillis() + ".zip"));
             if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-            Path output = chooser.getSelectedFile().toPath(); Path instance = state == null ? null : state.instance();
-            work(text("正在导出…", "Exporting…"), () -> { diagnostics.export(output, instance); return output; }, result -> status.setText(text("诊断已保存：", "Diagnostics saved: ") + result));
+            Path output = chooser.getSelectedFile().toPath();
+            PlayerLauncherService.State selected = state;
+            work(text("正在导出…", "Exporting…"), () -> {
+                Path dataDir = null;
+                if (selected != null && selected.ready()) {
+                    try { dataDir = service.environment(selected).dataDir(); }
+                    catch (Exception ignored) { }
+                }
+                diagnostics.export(output, selected == null ? null : selected.instance(), dataDir);
+                return output;
+            }, result -> status.setText(text("诊断已保存：", "Diagnostics saved: ") + result));
         }
     }
 }

@@ -4,6 +4,15 @@
 
 This page records user-visible behavior, API and compatibility changes. Build and test commands are in the [build guide](BUILDING.md).
 
+## 0.3.10 (unreleased)
+
+### 2026-12-26 — Texture cache, design-only sync, diagnostics and multiplayer handshake
+
+- Texture cache namespaces no longer depend on file modification time, so touching a source without changing its content does not create another cache directory. **Settings → Clear texture cache** previews the file count/size, requires the game to be closed, holds the instance lock and removes only the derived `cache/game-textures/v1` tree.
+- Isolated instances gain **Settings → Sync designs only**, which mirrors only `ships`, `buildings` and `landships` from vanilla. Saves, campaigns, missions, recordings, settings and MODs are untouched; overwritten or removed designs are backed up first.
+- Diagnostic exports now include the active native `log.txt` (bounded to 1 MiB). Launcher exports store it as `logs/log.txt`; in-game exports store it as `log.txt`. Missing, linked or oversized logs never block the rest of the export.
+- The multiplayer code handshake now starts its 10-second deadline when the first request is actually sent. Native send rejection enters `SEND_REJECTED`, waits 2 seconds and retries with a fresh challenge instead of falsely reporting a peer timeout; the lobby status shows an actionable send-failure message.
+
 ## 0.3.8 (unreleased)
 
 ### 2026-11-27 — External releases include Java 21 by default

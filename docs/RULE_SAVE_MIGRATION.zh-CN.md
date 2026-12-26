@@ -2,7 +2,7 @@
 
 [English](RULE_SAVE_MIGRATION.md) | **中文**
 
-适用于 `acbric_api 0.3.8`。`CampaignRuleSaves` 为[共享规则](SHARED_RULES.zh-CN.md)提供显式注册的版本转换。普通加载不补默认、不执行迁移。原生文件加载钩子在构造战役前报告声明规则不兼容；战役构造检查在 `LOADED` 前阻断，也覆盖绕过文件入口传入的联机战役数据。
+适用于 `acbric_api 0.3.10`。`CampaignRuleSaves` 为[共享规则](SHARED_RULES.zh-CN.md)提供显式注册的版本转换。普通加载不补默认、不执行迁移。原生文件加载钩子在构造战役前报告声明规则不兼容；战役构造检查在 `LOADED` 前阻断，也覆盖绕过文件入口传入的联机战役数据。
 
 ## MOD 注册约定
 

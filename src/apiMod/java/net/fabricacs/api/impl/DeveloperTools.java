@@ -69,7 +69,11 @@ public final class DeveloperTools {
             JSONArray mods=new JSONArray();for(var m:s.mods())mods.put(new JSONObject().put("id",m.id()).put("name",m.name()).put("version",m.version()).put("loaded",m.loaded()).put("enabledNext",m.enabledNext()==null?JSONObject.NULL:m.enabledNext()).put("initialization",m.initialization()).put("source",m.source()).put("managementNote",m.managementNote()).put("failure",m.failure()));json.put("mods",mods);
             JSONArray messages=new JSONArray();for(var m:DiagnosticHub.messages(null,null))messages.put(new JSONObject().put("sequence",m.sequence()).put("time",m.time().toString()).put("modId",m.modId()).put("level",m.level().name()).put("message",m.message()).put("detail",m.detail()));
             String snapshot=json.toString(2),log=messages.toString(2);Path source=sessionDirectory,target=FabricLoader.getInstance().getGameDir().resolve("logs/acbric/exports");
-            return CompletableFuture.supplyAsync(()->{try{Path path=DiagnosticExport.write(target,source,snapshot,log);DiagnosticHub.publish("acbric_api",DiagnosticMessage.Level.INFO,"Export complete / 导出完成: "+path,null);return path;}
+            Path capturedNativeLog=null;
+            try{Path gameDirectory=AGame.getGameDirectory().toPath();if(gameDirectory!=null)capturedNativeLog=gameDirectory.resolve("log.txt");}
+            catch(RuntimeException ex){DiagnosticHub.publish("acbric_api",DiagnosticMessage.Level.WARN,"Game log unavailable / 原版日志不可用",ex);}
+            Path nativeLog=capturedNativeLog;
+            return CompletableFuture.supplyAsync(()->{try{Path path=DiagnosticExport.write(target,source,snapshot,log,nativeLog);DiagnosticHub.publish("acbric_api",DiagnosticMessage.Level.INFO,"Export complete / 导出完成: "+path,null);return path;}
                 catch(Exception ex){DiagnosticHub.publish("acbric_api",DiagnosticMessage.Level.ERROR,"Export failed / 导出失败",ex);throw new CompletionException(ex);}finally{exporting.set(false);}},exportWorker);
         }catch(RuntimeException ex){exporting.set(false);DiagnosticHub.publish("acbric_api",DiagnosticMessage.Level.ERROR,"Export failed / 导出失败",ex);return CompletableFuture.failedFuture(ex);}
     }

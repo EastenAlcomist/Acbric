@@ -5,10 +5,12 @@ import net.fabricacs.management.ModSelection;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 
 class PlayerLauncherService {
     record State(Path instance, Path game, boolean ready) {}
+    record TextureCache(long files, long bytes) { boolean empty() { return files == 0 && bytes == 0; } }
     enum LaunchMode { DIRECT, STEAM }
     final Path bundle;
     PlayerLauncherService(Path bundle) { this.bundle = bundle.toAbsolutePath().normalize(); }
@@ -93,6 +95,97 @@ class PlayerLauncherService {
         PlayerDataSync.Result result = PlayerDataSync.sync(vanilla, state.game(), state.instance(), bundle.resolve("mods"));
         PlayerEnvironment.write(state.instance(), PlayerEnvironment.isolated(state.instance(), bundle.resolve("mods"), state.game()));
         return result;
+    }
+
+    /** 只同步设计：仅在隔离实例中可用，把原版的舰船、建筑和陆行舰单向镜像到实例并先备份。 */
+    PlayerDataSync.Preview designsPreview(State state) throws IOException {
+        requireReady(state);
+        requireIsolated(state);
+        return PlayerDataSync.preview(PlayerEnvironment.vanilla(state.instance(), state.game()),
+                state.game(), state.instance(), bundle.resolve("mods"), PlayerDataSync.Scope.DESIGNS);
+    }
+
+    PlayerDataSync.Result syncDesigns(State state) throws IOException {
+        requireReady(state);
+        requireIsolated(state);
+        Path vanilla = PlayerEnvironment.vanilla(state.instance(), state.game());
+        return PlayerDataSync.sync(vanilla, state.game(), state.instance(), bundle.resolve("mods"), PlayerDataSync.Scope.DESIGNS);
+    }
+
+    /** 只读统计派生纹理缓存；真正清理时会在实例锁内重新扫描，避免游戏仍在使用映射文件。 */
+    TextureCache textureCacheStats(State state) throws IOException {
+        requireReady(state);
+        return cacheStats(cacheEntries(cacheRoot(state)));
+    }
+
+    TextureCache clearTextureCache(State state) throws IOException {
+        requireReady(state);
+        Path root = cacheRoot(state);
+        try (var lease = ExternalPreflight.InstanceLease.open(state.game(), state.instance())) {
+            List<Path> entries = new ArrayList<>(cacheEntries(root));
+            TextureCache stats = cacheStats(entries);
+            entries.sort(Comparator.comparingInt(Path::getNameCount).reversed());
+            for (Path entry : entries) {
+                rejectCacheLink(entry);
+                entry.toFile().setWritable(true);
+                Files.deleteIfExists(entry);
+            }
+            return stats;
+        }
+    }
+
+    private static Path cacheRoot(State state) {
+        return state.instance().resolve("cache/game-textures/v1");
+    }
+
+    private static List<Path> cacheEntries(Path root) throws IOException {
+        ModSelection.rejectLinks(root);
+        if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        rejectCacheLink(root);
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw cacheInvalid(root);
+        List<Path> entries = new ArrayList<>();
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) throws IOException {
+                rejectCacheLink(directory);
+                entries.add(directory);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                rejectCacheLink(file);
+                entries.add(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult visitFileFailed(Path file, IOException failure) throws IOException {
+                throw failure;
+            }
+        });
+        return entries;
+    }
+
+    private static TextureCache cacheStats(Collection<Path> entries) throws IOException {
+        long files = 0, bytes = 0;
+        for (Path entry : entries) {
+            var attributes = Files.readAttributes(entry, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (attributes.isRegularFile()) { files++; bytes += attributes.size(); }
+        }
+        return new TextureCache(files, bytes);
+    }
+
+    private static void rejectCacheLink(Path path) throws IOException {
+        var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (attributes.isSymbolicLink() || attributes.isOther()) throw cacheInvalid(path);
+    }
+
+    private static IOException cacheInvalid(Path path) {
+        return ExternalGameInstallation.failure("CACHE_TREE_INVALID",
+                "Texture cache contains an unexpected item: " + path,
+                "纹理缓存包含链接或异常条目: " + path);
+    }
+
+    private void requireIsolated(State state) throws IOException {
+        if (!environment(state).isolated()) throw new IOException("DESIGN_SYNC_SHARED");
     }
 
     private static void requireReady(State state) throws IOException {

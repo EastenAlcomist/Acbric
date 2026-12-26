@@ -49,7 +49,7 @@ public final class ExternalTextureCache {
                 digest.update(origin.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 digest.update(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 for (Stamp stamp : stamps) {
-                    digest.update(("\n" + stamp.path().getParent().getFileName() + "/" + stamp.path().getFileName() + ":" + stamp.size() + ":" + stamp.modified()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    digest.update(("\n" + stamp.path().getParent().getFileName() + "/" + stamp.path().getFileName() + ":" + stamp.size()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     if (stamp.size() >= 0) try (var stream = Files.newInputStream(stamp.path())) {
                         byte[] bytes = new byte[65536]; int n;
                         while ((n = stream.read(bytes)) >= 0) digest.update(bytes, 0, n);
