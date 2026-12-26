@@ -2,7 +2,7 @@
 
 **English** | [中文](MOD_MANAGEMENT.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. The game's mod list provides Java/Fabric mod controls. **Changes apply on the next full game restart, and the launcher and API must come from the same distribution.** No running classes or mixins are unloaded, and no mod archives are moved, renamed or deleted.
+Applies to `acbric_api 0.3.10`. The game's mod list provides Java/Fabric mod controls. **Changes apply on the next full game restart, and the launcher and API must come from the same distribution.** No running classes or mixins are unloaded, and no mod archives are moved, renamed or deleted.
 
 ## Localized Java mod descriptions
 

@@ -2,7 +2,7 @@
 
 [English](CONFIG.md) | **中文**
 
-适用于 `acbric_api 0.3.8` 和 JDK 21 或更高版本。配置文件位于 Fabric 游戏目录的 `config/<modId>/<name>.json`，通常即分发包的 `game/config/`，与原生存档、原生 MOD 目录分开。框架不会扫描或接管已有手工管理文件。
+适用于 `acbric_api 0.3.10` 和 JDK 21 或更高版本。配置文件位于 Fabric 游戏目录的 `config/<modId>/<name>.json`，通常即分发包的 `game/config/`，与原生存档、原生 MOD 目录分开。框架不会扫描或接管已有手工管理文件。
 
 显式字段设置页见[设置 API](SETTINGS.zh-CN.md)；共享玩法参数见[共享规则](SHARED_RULES.zh-CN.md)和[旧档转换](RULE_SAVE_MIGRATION.zh-CN.md)。普通加载不会自动迁移，配置写入不会广播。
 

@@ -1,6 +1,6 @@
 # Command API
 
-[中文](COMMANDS.zh-CN.md) · Applies to `acbric_api 0.3.8`.
+[中文](COMMANDS.zh-CN.md) · Applies to `acbric_api 0.3.10`.
 
 Commands are a common entry into framework/MOD services. The in-game console and Java callers use the same registry. Commands are not a shell, script interpreter, hot-reload system or network transport.
 

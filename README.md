@@ -4,7 +4,7 @@
 
 Acbric connects Fabric Loader to *Airships: Conquer the Skies*. Java MODs extend the game through events, configuration, campaign storage, shared/combat UI, console commands and Mixins, alongside native JSON MODs.
 
-Current development version: **0.3.8**. [fabric.mod.json](src/apiMod/resources/fabric.mod.json) is the version source; see the [changelog](docs/CHANGELOG.md).
+Current development version: **0.3.10**. [fabric.mod.json](src/apiMod/resources/fabric.mod.json) is the version source; see the [changelog](docs/CHANGELOG.md).
 
 The current compile baseline is *Airships: Conquer the Skies* **1.2.15.3** (`libs/asplit-*.zip`), and the runtime also supports 1.2.15.2. Other game versions are not guaranteed.
 

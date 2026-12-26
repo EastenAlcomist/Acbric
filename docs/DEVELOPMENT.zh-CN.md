@@ -1,6 +1,6 @@
 # 开发文档导航
 
-[English](DEVELOPMENT.md) · 当前源码/API：**0.3.8**。
+[English](DEVELOPMENT.md) · 当前源码/API：**0.3.10**。
 
 ## 第一个 MOD 的流程
 

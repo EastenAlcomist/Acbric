@@ -2,7 +2,7 @@
 
 **English** | [中文](CONFIG.zh-CN.md)
 
-Applies to `acbric_api 0.3.8` and JDK 21 or newer. Files live under the Fabric game directory at `config/<modId>/<name>.json`, normally `game/config/` in a distribution, separate from native saves and native mods. Existing manually managed files are neither scanned nor adopted.
+Applies to `acbric_api 0.3.10` and JDK 21 or newer. Files live under the Fabric game directory at `config/<modId>/<name>.json`, normally `game/config/` in a distribution, separate from native saves and native mods. Existing manually managed files are neither scanned nor adopted.
 
 Explicit settings forms are documented in the [settings API](SETTINGS.md); shared gameplay values use [shared rules](SHARED_RULES.md) and [save conversion](RULE_SAVE_MIGRATION.md). Normal loading does not migrate, and configuration writes do not broadcast.
 

@@ -15,11 +15,12 @@ An `Acbric` status button replaces the connection text at the top left, in Engli
 | Code match | Prepare once native resource/player requirements are also satisfied |
 | Code differs | Align game build, Java version, framework and loaded mods; restart |
 | Unverifiable | Inspect startup reports for failed entrypoints, hashing failures or limits |
+| Handshake send failed | Check `maxNetworkSendBytes` and message-size limits; the framework retries automatically |
 | Timed out | Check connections and framework versions; the framework retries automatically, and the panel also offers a manual re-check |
 
 There is no bypass switch. Code match is only one requirement; native prerequisites and every player's preparation remain necessary. Preparation intent is **retained per member**: only a machine whose session changed (reconnect, manual re-check, switching rooms) must prepare again; routine lease renewal, other members joining or leaving, gameplay-setting updates and host-handled changes such as map settings and empire selection do not revoke everyone's preparation. After native `ResumeScreen` rebuilds the lobby, the framework re-sends preparation once automatically when this machine had clicked ready and the gate allows it.
 
-After a check round times out no manual intervention is needed: the framework backs off with the number of failed rounds (5/10/20/30 seconds) and starts the next round automatically on the same session token, so it does not drag other players' preparation down. The rules exchange likewise retries automatically in repeated windows instead of stalling permanently after a timeout.
+After a check round times out no manual intervention is needed: the framework backs off with the number of failed rounds (5/10/20/30 seconds) and starts the next round automatically on the same session token, so it does not drag other players' preparation down. When the native send call rejects a handshake request, the status reports send failure and retries a fresh challenge after 2 seconds rather than misreporting a peer timeout. The rules exchange likewise retries automatically in repeated windows instead of stalling permanently after a timeout.
 
 Routine 30-second renewal temporarily stops accepting new preparation but retains intent when identities remain unchanged. A host update containing every current proof can grant a game-start execution window of at most two seconds, reducing split transitions at a lease boundary. Known connection/member/session changes still immediately revoke that member's decision and the start grant; subsequent invalid host updates revoke the grant too. This does not guarantee atomic start or distributed consensus under network partitions.
 

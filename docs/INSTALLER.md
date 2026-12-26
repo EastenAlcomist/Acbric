@@ -51,11 +51,14 @@ For isolated copies, open **Settings → Environment isolation**:
 2. Review the copy/removal scope in the confirmation window.
 3. Acbric mirrors the vanilla data into `instances/default/userdata` and the instance `mods` folder. Overwritten or removed items are backed up first under `instances/default/userdata/.acbric-sync-backup/<timestamp>/`.
 4. Run isolation again to refresh the copies, or select **Sync now** to return to the vanilla data. Acbric does not delete the vanilla directory.
+5. In isolated mode, **Settings → Sync designs only** mirrors only `ships`, `buildings` and `landships` from vanilla. Saves, campaigns, missions, recordings, settings and MODs stay untouched; overwritten or removed designs are backed up first.
 
 ## Settings and maintenance
 
 - **Change game location**: select the moved game installation.
 - **Environment isolation**: switch to independent saves and MOD copies.
+- **Sync designs only**: in an isolated instance, refresh only the ship, building and landship folders from vanilla.
+- **Clear texture cache**: close the game, review the generated cache file count/size, then remove only this instance's derived `cache/game-textures/v1` tree. Saves, designs and MODs are unaffected; files rebuild on demand next launch.
 - **Install update package**: close the game and select a trusted `Acbric-external-<version>.zip`. Do not extract an update over the old directory.
 - **Restore previous version**: restore framework files from before the last update. Saves, settings and MODs are not rolled back; older framework versions may not read newer data.
 - **Advanced settings**: configure a custom data directory or switch existing instances. Everyday use does not require this screen.
@@ -70,10 +73,10 @@ Send launcher/maintenance logs for launcher problems and the native log to the M
 
 - Launcher and maintenance logs: `%LOCALAPPDATA%/Acbric/launcher-logs`
 - Complete launch output: `<instance>/logs/acbric/launcher/launch-*.log`
-- Native log: `<instance>/userdata/log.txt`
+- Native log: `<active data folder>/log.txt` (`<instance>/userdata/log.txt` in isolated mode)
 - Isolation backups: `<instance>/userdata/.acbric-sync-backup/<timestamp>`
 
-Use **Help → Export diagnostics** to create a ZIP containing the version and recent logs. It does not include saves and is never uploaded automatically. **Help → Technical details** shows exception details only when opened.
+Use **Help → Export diagnostics** to create a ZIP containing the version, recent launcher logs and the active data folder's `log.txt` as `logs/log.txt` (bounded to 1 MiB). It does not include saves and is never uploaded automatically. **Help → Technical details** shows exception details only when opened.
 
 ## Platform and limits
 

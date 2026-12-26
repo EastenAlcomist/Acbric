@@ -1,6 +1,6 @@
 # UI events and compatibility
 
-Applies to `acbric_api 0.3.8`. Mods using these fields must declare
+Applies to `acbric_api 0.3.10`. Mods using these fields must declare
 `"acbric_api": ">=0.3.8"`. The events do not guarantee compatibility with every
 third-party mixin or game version.
 

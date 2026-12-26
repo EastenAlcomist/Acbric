@@ -1,6 +1,6 @@
 # 构建与测试指南
 
-[English](BUILDING.md) · 适用于当前 `0.3.8` 源码
+[English](BUILDING.md) · 适用于当前 `0.3.10` 源码
 
 ## 速查
 

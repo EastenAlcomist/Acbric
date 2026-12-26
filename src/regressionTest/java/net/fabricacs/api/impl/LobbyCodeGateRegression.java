@@ -80,6 +80,18 @@ public final class LobbyCodeGateRegression {
         var missing = new LobbyCodeGate(manifest("a")); missing.context(5, 2, 1, List.of(1,2), 0);
         missing.tick(0);
         check(!missing.canReady(10_000) && !missing.canStart(10_000), "silent or old framework cannot ready or start");
+        var rejectedSend = new LobbyCodeGate(manifest("a")); rejectedSend.context(40, 1, 1, List.of(1,2), 0);
+        String rejectedRequest = rejectedSend.tick(0).getFirst();
+        check(!rejectedSend.sendRejected(rejectedRequest, 41, 0) && rejectedSend.snapshot(0).state() == CodeHandshakeSession.State.CHECKING,
+                "wrong outer frame cannot report a send rejection");
+        check(rejectedSend.sendRejected(rejectedRequest, 40, 0)
+                        && rejectedSend.snapshot(0).state() == CodeHandshakeSession.State.SEND_REJECTED,
+                "lobby gate exposes native send rejection without revoking unrelated peer state");
+        check(rejectedSend.tick(1_999).isEmpty(), "lobby gate keeps retry delay after send rejection");
+        var retriedAfterReject = rejectedSend.tick(2_000);
+        check(retriedAfterReject.size() == 1 && rejectedSend.snapshot(2_000).state() == CodeHandshakeSession.State.CHECKING,
+                "lobby gate automatically retries with a fresh challenge after send rejection");
+        rejectedSend.close();
         var mismatch = new LobbyCodeGate(manifest("b")); mismatch.context(5, 2, 1, List.of(1,2), 0);
         var same = new LobbyCodeGate(manifest("a")); same.context(5, 1, 1, List.of(1,2), 0);
         exchange(Map.of(1,same,2,mismatch),5,0);

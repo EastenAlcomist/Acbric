@@ -2,7 +2,7 @@
 
 **English** | [中文](CAMPAIGN_LIFECYCLE.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. `net.fabricacs.api.event.AirshipsCampaignEvents` provides these lifecycle events; storage follows the [campaign-data contract](CAMPAIGN_DATA.md).
+Applies to `acbric_api 0.3.10`. `net.fabricacs.api.event.AirshipsCampaignEvents` provides these lifecycle events; storage follows the [campaign-data contract](CAMPAIGN_DATA.md).
 
 ## Events and timing
 

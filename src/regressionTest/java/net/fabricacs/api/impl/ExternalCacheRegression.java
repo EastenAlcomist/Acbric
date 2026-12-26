@@ -26,6 +26,8 @@ public final class ExternalCacheRegression {
             check(!Files.exists(cachedRaw) && Files.exists(raw), "PNG takes precedence over unverified original raw without deleting it");
             check(ExternalTextureCache.image(png.toFile()).toPath().equals(mapped), "unchanged source reuses namespace");
             FileTime stamp = Files.getLastModifiedTime(png);
+            Files.setLastModifiedTime(png, FileTime.fromMillis(stamp.toMillis() + 5000)); ExternalTextureCache.invalidate();
+            check(ExternalTextureCache.image(png.toFile()).toPath().equals(mapped), "timestamp-only change reuses the same content namespace");
             Files.writeString(png, "image-B"); Files.setLastModifiedTime(png, stamp);
             ExternalTextureCache.invalidate();
             Path changed = ExternalTextureCache.image(png.toFile()).toPath();

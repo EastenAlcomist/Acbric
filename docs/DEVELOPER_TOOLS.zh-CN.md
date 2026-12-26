@@ -1,6 +1,6 @@
 # 开发者工具与控制台
 
-[English](DEVELOPER_TOOLS.md) · 适用于 `acbric_api 0.3.8`。
+[English](DEVELOPER_TOOLS.md) · 适用于 `acbric_api 0.3.10`。
 
 入口是 **MOD 列表 → Acbric API → 详情 → 开发者工具 / 控制台**。功能集成在框架中，不需要示例 MOD。界面跟随游戏当前语言，支持英文和中文（`chi`、`zh`、`zho`），其他语言回退英文；切换语言后重新打开窗口。按 **Esc 下方、数字 1 左侧的 ~ 键**（物理键 `GRAVE`，可带 Shift）打开控制台并聚焦命令框，开窗按键不会混入文本。Ctrl/Alt/Meta 组合、窗口失焦、原生错误/帮助/聊天覆盖层以及已有 Acbric 窗口时不触发。这是固定入口，尚未提供通用改键 API。
 
@@ -35,6 +35,6 @@
 
 `DeveloperDiagnostics.export()` 必须在游戏线程发起，先截取纯 JSON，再安排后台 I/O，返回 `CompletableFuture<Path>`。同一时间只执行一个导出，失败/忙碌会使 future 异常完成并记录消息。正常 MOD 代码不要在游戏线程 `.get()` / `.join()` 等待，也不要在 future 回调中操作 UI 或游戏对象。关闭控制台不取消导出。
 
-输出相对于 Fabric 游戏目录：`game/logs/acbric/exports/acbric-diagnostics-<UUID>.zip`。包含快照和消息 JSON（各最多 4 MiB）、双语 README，以及当前会话可用的 `launch.properties`、`startup.json`、`code-manifest.json`、`runtime-events.jsonl`（各最多 1 MiB）。缺失、过大、不可访问的报告会标记不可用，不用旧会话代替。各文件读取时刻可能不同。拒绝链接/特殊文件系统节点，失败删除自己的半成品 ZIP。公开接口不接受任意目标目录或附件路径。
+输出相对于 Fabric 游戏目录：`game/logs/acbric/exports/acbric-diagnostics-<UUID>.zip`。包含快照和消息 JSON（各最多 4 MiB）、双语 README、当前会话可用的 `launch.properties`、`startup.json`、`code-manifest.json`、`runtime-events.jsonl`（各最多 1 MiB），以及 ZIP 根目录下当前游戏的原生 `log.txt`（最多 1 MiB）。游戏日志路径在后台导出前于游戏线程固化，只绑定这一个固定相对文件。缺失、过大、不可访问的文件会标记不可用，不用旧会话代替。各文件读取时刻可能不同。拒绝链接/特殊文件系统节点，失败删除自己的半成品 ZIP。公开接口不接受任意目标目录或附件路径。
 
 诊断包不包含存档、配置文件和游戏资源，但包含本地路径、MOD 身份、命令输入/结果和错误消息，分享前可自行检查。框架不会上传。JSON/报告布局和 `impl` 类属于内部格式，应通过公开记录类型读取。启动报告说明见 [DIAGNOSTICS.zh-CN.md](DIAGNOSTICS.zh-CN.md)。

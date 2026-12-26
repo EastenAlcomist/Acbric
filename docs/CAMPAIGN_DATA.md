@@ -2,7 +2,7 @@
 
 **English** | [中文](CAMPAIGN_DATA.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. This API stores shared, campaign-level JSON data per mod ID. It does not discover arbitrary Java fields, send network messages, or provide per-ship/city storage automatically. See [save conversion](RULE_SAVE_MIGRATION.md) for preflight and explicit migration, and [shared rules](SHARED_RULES.md) for declared gameplay values.
+Applies to `acbric_api 0.3.10`. This API stores shared, campaign-level JSON data per mod ID. It does not discover arbitrary Java fields, send network messages, or provide per-ship/city storage automatically. See [save conversion](RULE_SAVE_MIGRATION.md) for preflight and explicit migration, and [shared rules](SHARED_RULES.md) for declared gameplay values.
 
 ## Access and lifetime
 

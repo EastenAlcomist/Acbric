@@ -15,7 +15,7 @@ final class CodeHandshakeSession implements AutoCloseable {
      */
     static final long RENEW_TIMEOUT_MS = 5_000, MAX_RENEW_MS = 30_000;
     static final int MAX_ATTEMPTS = 5;
-    enum State { IDLE, ALONE, CHECKING, CODE_MATCH, DIFFERENT, UNVERIFIABLE, TIMED_OUT, CLOSED }
+    enum State { IDLE, ALONE, CHECKING, CODE_MATCH, DIFFERENT, UNVERIFIABLE, TIMED_OUT, SEND_REJECTED, CLOSED }
     record PeerSnapshot(State state, int attempts, String remoteSession, CodeManifest.Comparison comparison) {}
     record Snapshot(State state, String session, String localProblem, Map<Integer, PeerSnapshot> peers) {
         Snapshot { peers = Collections.unmodifiableMap(new TreeMap<>(peers)); }
@@ -24,12 +24,11 @@ final class CodeHandshakeSession implements AutoCloseable {
         String challenge = token(), remoteSession = "";
         State state = State.CHECKING;
         CodeManifest.Comparison comparison;
-        long started, sentAt, confirmedAt, repliedAt, timedOutAt;
+        long started, sentAt, confirmedAt, repliedAt, timedOutAt, rejectedAt;
         int attempts, renewals;
         boolean replied;
-        Peer(long now) { started = now; }
-        void reset(long now) {
-            challenge = token(); state = State.CHECKING; comparison = null; started = now; attempts = 0;
+        void reset() {
+            challenge = token(); state = State.CHECKING; comparison = null; started = 0; attempts = 0; rejectedAt = 0;
             // 保留上一次确认的对端会话，用于发现对端换房或主动重新检查；回复限流也不能被重置绕过。
         }
     }
@@ -59,11 +58,11 @@ final class CodeHandshakeSession implements AutoCloseable {
             // 不再让全体重新检查、重新准备；离开的成员只被移出检查集合。
             members = sorted;
             peers.keySet().retainAll(sorted);
-            for (int member : sorted) if (member != self) peers.computeIfAbsent(member, id -> new Peer(now));
+            for (int member : sorted) if (member != self) peers.computeIfAbsent(member, id -> new Peer());
             return;
         }
         channel = room; self = player; members = sorted; active = true;
-        reset(now);
+        reset();
     }
 
     void disconnect(long now) {
@@ -71,11 +70,11 @@ final class CodeHandshakeSession implements AutoCloseable {
     }
     void restart(long now) {
         ensureOpen(); time(now);
-        if (active) reset(now);
+        if (active) reset();
     }
-    private void reset(long now) {
+    private void reset() {
         session = token(); peers.clear();
-        for (int member : members) if (member != self) peers.put(member, new Peer(now));
+        for (int member : members) if (member != self) peers.put(member, new Peer());
     }
 
     /** 最多每个对端一个请求；不维护可无限堆积的发件队列。发送失败由有限重试覆盖。 */
@@ -88,9 +87,28 @@ final class CodeHandshakeSession implements AutoCloseable {
                     || peer.attempts > 0 && now - peer.sentAt < RETRY_MS) continue;
             outgoing.add(CodeHandshakeProtocol.encode(new CodeHandshakeProtocol.Packet(true, channel, self, entry.getKey(), members,
                     session, session, peer.challenge, "REQUEST", wireManifest)));
+            if (peer.attempts == 0) peer.started = now;
             peer.attempts++; peer.sentAt = now;
         }
         return List.copyOf(outgoing);
+    }
+
+    /**
+     * 原生发送接口拒绝当前请求时通知状态机。只接受当前上下文中确实生成的挑战，
+     * 避免迟到或无关报文把正常检查改成发送失败；退避后自动换挑战重试。
+     */
+    boolean sendRejected(String text, long now) {
+        ensureOpen(); advance(now);
+        if (!active) return false;
+        CodeHandshakeProtocol.Packet packet;
+        try { packet = CodeHandshakeProtocol.decode(text); }
+        catch (IllegalArgumentException | org.json.JSONException malformed) { return false; }
+        if (!packet.request() || packet.channel() != channel || packet.from() != self || !packet.members().equals(members)
+                || !packet.session().equals(session) || !packet.requestSession().equals(session)) return false;
+        Peer peer = peers.get(packet.to());
+        if (peer == null || peer.state != State.CHECKING || peer.attempts == 0 || !packet.challenge().equals(peer.challenge)) return false;
+        peer.state = State.SEND_REJECTED; peer.rejectedAt = now;
+        return true;
     }
 
     /** frameRoom/history 必须来自原生外层帧；历史记录及其他房间的报文不能参与当前握手。 */
@@ -108,7 +126,7 @@ final class CodeHandshakeSession implements AutoCloseable {
             peer.replied = true; peer.repliedAt = now;
             // 旧请求最多触发保守重查，不能直接产生一致结论；超时必须显式重试，迟到请求不自动复活。
             if (!peer.remoteSession.isEmpty() && !peer.remoteSession.equals(packet.session())
-                    && peer.state != State.CHECKING && peer.state != State.TIMED_OUT) peer.reset(now);
+                    && peer.state != State.CHECKING && peer.state != State.TIMED_OUT && peer.state != State.SEND_REJECTED) peer.reset();
             var compared = compare(packet.manifest());
             return Optional.of(CodeHandshakeProtocol.encode(new CodeHandshakeProtocol.Packet(false, channel, self, packet.from(), members,
                     session, packet.requestSession(), packet.challenge(), compared.status(), wireManifest)));
@@ -133,13 +151,15 @@ final class CodeHandshakeSession implements AutoCloseable {
     private void advance(long now) {
         time(now);
         for (Peer peer : peers.values()) {
-            if (peer.state == State.CHECKING && now - peer.started >= TIMEOUT_MS) {
+            if (peer.state == State.CHECKING && peer.attempts > 0 && now - peer.started >= TIMEOUT_MS) {
                 peer.state = State.TIMED_OUT; peer.timedOutAt = now;
+            } else if (peer.state == State.SEND_REJECTED && now - peer.rejectedAt >= RETRY_MS) {
+                peer.reset();
             } else if (peer.state == State.TIMED_OUT && now - peer.timedOutAt >= renewDelay(peer.renewals)) {
                 // 自动进入下一轮检查：会话令牌不变，其他成员的身份与准备意愿保持有效。
-                peer.renewals++; peer.reset(now);
+                peer.renewals++; peer.reset();
             } else if (peer.state == State.CODE_MATCH && now - peer.confirmedAt >= LEASE_MS) {
-                peer.renewals = 0; peer.reset(now);
+                peer.renewals = 0; peer.reset();
             }
         }
     }
@@ -153,7 +173,7 @@ final class CodeHandshakeSession implements AutoCloseable {
         State state = closed ? State.CLOSED : !active ? State.IDLE : !localProblem.isEmpty() ? State.UNVERIFIABLE
                 : peers.isEmpty() ? State.ALONE : State.CODE_MATCH;
         if (active && localProblem.isEmpty() && !peers.isEmpty()) {
-            for (State candidate : List.of(State.UNVERIFIABLE, State.DIFFERENT, State.TIMED_OUT, State.CHECKING)) {
+            for (State candidate : List.of(State.UNVERIFIABLE, State.DIFFERENT, State.SEND_REJECTED, State.TIMED_OUT, State.CHECKING)) {
                 if (peers.values().stream().anyMatch(p -> p.state == candidate)) { state = candidate; break; }
             }
         }

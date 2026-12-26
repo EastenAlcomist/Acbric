@@ -1,4 +1,4 @@
-Acbric quick start - 0.3.8
+Acbric quick start - 0.3.10
 
 1. Fully extract the package and open Acbric.exe. Keep it with the rest of the folder.
    The default release includes its Java 21 runtime; no separate Java installation is needed.

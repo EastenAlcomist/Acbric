@@ -2,7 +2,7 @@
 
 [English](EVENT_SCOPES.md) | **中文**
 
-适用于 `acbric_api 0.3.8`。`AcbricModContext.eventScope(name)` 创建 `net.fabricacs.api.event.EventScope`，集中管理订阅并给回调错误关联 MOD、事件与用途。范围必须由 MOD 显式关闭；框架不会猜测它属于应用、界面还是战役。
+适用于 `acbric_api 0.3.10`。`AcbricModContext.eventScope(name)` 创建 `net.fabricacs.api.event.EventScope`，集中管理订阅并给回调错误关联 MOD、事件与用途。范围必须由 MOD 显式关闭；框架不会猜测它属于应用、界面还是战役。
 
 ## 使用
 

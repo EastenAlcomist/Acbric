@@ -2,7 +2,7 @@
 
 **English** | [中文](RULE_SAVE_MIGRATION.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. `CampaignRuleSaves` provides opt-in direct schema migrations for [shared rules](SHARED_RULES.md). Normal loading never adopts defaults or runs migrations. A native file-load hook reports incompatible declared rules before constructing the campaign; the constructor also checks before `LOADED`, including multiplayer data arriving without the file-load entrypoint.
+Applies to `acbric_api 0.3.10`. `CampaignRuleSaves` provides opt-in direct schema migrations for [shared rules](SHARED_RULES.md). Normal loading never adopts defaults or runs migrations. A native file-load hook reports incompatible declared rules before constructing the campaign; the constructor also checks before `LOADED`, including multiplayer data arriving without the file-load entrypoint.
 
 ## Authoring contract
 

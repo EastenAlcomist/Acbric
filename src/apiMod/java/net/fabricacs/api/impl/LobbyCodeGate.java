@@ -70,6 +70,12 @@ final class LobbyCodeGate implements AutoCloseable {
         var response = handshake.receive(packet, frameRoom, history, now); refresh(now); return response;
     }
     CodeHandshakeSession.Snapshot snapshot(long now) { refresh(now); return handshake.snapshot(now); }
+    boolean sendRejected(String packet, int frameRoom, long now) {
+        if (!bound || frameRoom != room) return false;
+        boolean changed = handshake.sendRejected(packet, now);
+        if (changed) refresh(now);
+        return changed;
+    }
     long invalidation() { return invalidation; }
     /** 只在本机玩家自己的准备需要重做时递增；适配器据此取消本机准备，而不是清掉全员的准备显示。 */
     long selfInvalidation() { return selfInvalidation; }
