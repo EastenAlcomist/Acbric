@@ -2,7 +2,7 @@
 
 English | [中文](SETTINGS.zh-CN.md)
 
-Applies to `acbric_api 0.3.8`. MODs explicitly declare fields and English/Chinese labels. Settings appear under the MOD's Details/tools entry and use the existing ModConfig format, backups and conflict protection. Arbitrary JSON is not automatically turned into an editor.
+Applies to `acbric_api 0.3.10`. MODs explicitly declare fields and English/Chinese labels. Settings appear under the MOD's Details/tools entry and use the existing ModConfig format, backups and conflict protection. Arbitrary JSON is not automatically turned into an editor.
 
 ## Registration example
 

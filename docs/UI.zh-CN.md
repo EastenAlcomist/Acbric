@@ -1,6 +1,6 @@
 # 公共 UI 组件
 
-[English](UI.md) · 适用于 `acbric_api 0.3.8`
+[English](UI.md) · 适用于 `acbric_api 0.3.10`
 
 框架 MOD 详情页和功能 MOD 共用原生字体、面板、按钮与开关。战斗命令面板控件是独立的原生界面，见[命令面板 UI](COMMAND_PANEL_UI.zh-CN.md)；显式字段的设置页见[设置 API](SETTINGS.zh-CN.md)。
 

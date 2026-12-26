@@ -75,9 +75,9 @@ External mode reads source images on demand and creates instance caches under `c
 
 - The complete asset tree is not copied, and source files are never moved or deleted.
 - When an image exists, raw textures are regenerated instead of trusting an older `.tex`.
-- Source, content and metadata separate cache namespaces across MODs and instances.
+- Source path, relative name, presence/size and content separate cache namespaces across MODs and instances; changing only a file's modification time does not create a new namespace.
 - Invalid raw lengths are removed before native mapping and rebuilt from the source image when possible.
-- Old caches are not collected automatically and must not be included in a framework distribution.
+- Old caches are not collected automatically. Use **Settings → Clear texture cache** while the game is closed to remove only this instance's derived `cache/game-textures/v1` tree; the instance lock prevents cleanup during play. Never include instance caches in a framework distribution.
 
 ## Diagnostics
 

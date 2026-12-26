@@ -1,6 +1,6 @@
 # 命令 API
 
-[English](COMMANDS.md) · 适用于 `acbric_api 0.3.8`。
+[English](COMMANDS.md) · 适用于 `acbric_api 0.3.10`。
 
 命令是框架与 MOD 服务的共同入口，游戏内控制台和 Java 调用方使用同一注册表。它不提供 shell、脚本解释、热重载或网络传输。
 

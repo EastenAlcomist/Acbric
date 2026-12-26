@@ -2,7 +2,7 @@
 
 [English](CAMPAIGN_LIFECYCLE.md) | **中文**
 
-适用于 `acbric_api 0.3.8`。`net.fabricacs.api.event.AirshipsCampaignEvents` 提供以下生命周期事件；战役数据格式与[存储契约](CAMPAIGN_DATA.zh-CN.md)一致。
+适用于 `acbric_api 0.3.10`。`net.fabricacs.api.event.AirshipsCampaignEvents` 提供以下生命周期事件；战役数据格式与[存储契约](CAMPAIGN_DATA.zh-CN.md)一致。
 
 ## 事件与时机
 

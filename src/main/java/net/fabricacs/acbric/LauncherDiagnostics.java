@@ -9,6 +9,9 @@ import java.util.*;
 import java.util.zip.*;
 
 final class LauncherDiagnostics {
+    private static final int LOG_LIMIT = 1024 * 1024;
+    private static final long TOTAL_LIMIT = 10L * 1024 * 1024;
+    private record NativeLog(byte[] data, String status) {}
     final Path directory;
     private Path last;
     LauncherDiagnostics(Path directory) throws IOException { this.directory = directory; Files.createDirectories(directory); }
@@ -27,15 +30,23 @@ final class LauncherDiagnostics {
         catch (IOException ex) { return ex.toString(); }
     }
 
-    void export(Path output, Path instance) throws IOException {
+    void export(Path output, Path instance, Path dataDir) throws IOException {
         List<Path> roots = new ArrayList<>(); roots.add(directory);
         if (instance != null) roots.add(instance.resolve("logs/acbric/launcher"));
+        NativeLog nativeLog = readNativeLog(dataDir);
         // CREATE_NEW 防止覆盖已有报告；只导出普通日志文件，不跟随目录链接。
         var stream = Files.newOutputStream(output, StandardOpenOption.CREATE_NEW);
         try (stream; var zip = new ZipOutputStream(stream)) {
             zip.putNextEntry(new ZipEntry("about.txt"));
-            zip.write(("Acbric " + ExternalLauncher.CORE_VERSION + "\nLocal launcher logs; may include local paths. No saves collected.\n").getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
-            int count = 0; long total = 0;
+            zip.write(("Acbric " + ExternalLauncher.CORE_VERSION
+                    + "\nLocal launcher logs; may include local paths. No saves collected."
+                    + "\nGame log.txt: " + nativeLog.status + "\n").getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
+            long total = 0;
+            if (nativeLog.data() != null) {
+                zip.putNextEntry(new ZipEntry("logs/log.txt")); zip.write(nativeLog.data()); zip.closeEntry();
+                total = nativeLog.data().length;
+            }
+            int count = 0;
             for (Path root : roots) {
                 net.fabricacs.management.ModSelection.rejectLinks(root);
                 if (!Files.isDirectory(root)) continue;
@@ -48,8 +59,8 @@ final class LauncherDiagnostics {
                     net.fabricacs.management.ModSelection.rejectLinks(log);
                     // 读取有界快照，避免游戏同时追加日志导致报告无限膨胀。
                     byte[] data;
-                    try (var input = Files.newInputStream(log)) { data = input.readNBytes(1024 * 1024); }
-                    if (total + data.length > 10 * 1024 * 1024) continue;
+                    try (var input = Files.newInputStream(log, LinkOption.NOFOLLOW_LINKS)) { data = input.readNBytes(LOG_LIMIT); }
+                    if (total + data.length > TOTAL_LIMIT) continue;
                     zip.putNextEntry(new ZipEntry("logs/" + (++count) + "-" + log.getFileName())); zip.write(data); zip.closeEntry(); total += data.length;
                 }
             }
@@ -57,6 +68,23 @@ final class LauncherDiagnostics {
             // 只清理本次成功创建的未完成报告；CREATE_NEW 失败不触碰既有文件。
             try { Files.deleteIfExists(output); } catch (IOException cleanup) { ex.addSuppressed(cleanup); }
             throw ex;
+        }
+    }
+
+    private static NativeLog readNativeLog(Path dataDir) {
+        if (dataDir == null) return new NativeLog(null, "unavailable / 不可用");
+        Path path = dataDir.resolve("log.txt");
+        try {
+            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return new NativeLog(null, "unavailable / 不可用");
+            try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+                byte[] data = input.readNBytes(LOG_LIMIT + 1);
+                if (data.length > LOG_LIMIT) {
+                    return new NativeLog(Arrays.copyOf(data, LOG_LIMIT), "included, truncated to 1 MiB / 已包含，截断至 1 MiB");
+                }
+                return new NativeLog(data, "included / 已包含");
+            }
+        } catch (IOException | RuntimeException ex) {
+            return new NativeLog(null, "unavailable / 不可用 (" + ex.getClass().getSimpleName() + ")");
         }
     }
     private static long modified(Path p) { try { return Files.getLastModifiedTime(p).toMillis(); } catch (IOException ex) { return 0; } }
@@ -79,6 +107,8 @@ final class LauncherDiagnostics {
         if (text.contains("VANILLA_DATA_MISSING")) return zh ? "没有找到原版数据文件夹。请先在原版游戏中运行一次，再点一键同步；也可以选择环境隔离使用副本。" : "No vanilla data folder was found. Run the original game once, then select Sync now — or isolate this instance to use its own copies.";
         if (text.contains("VANILLA_DATA_READONLY") || text.contains("SHARED_DATA_UNAVAILABLE")) return zh ? "原版数据文件夹当前不可写。请检查权限，或选择环境隔离改用实例副本。" : "The vanilla data folder is not writable. Check permissions, or isolate this instance to use its own copies.";
         if (text.contains("ENVIRONMENT_CONFIG_INVALID")) return zh ? "已保存的数据环境配置无法读取。文件已保留，请导出诊断或选择环境隔离重建。" : "The saved environment configuration could not be read. The file is preserved; export diagnostics or isolate the instance again.";
+        if (text.contains("DESIGN_SYNC_SHARED")) return zh ? "当前为共享模式，游戏已经直接读取原版设计，无需同步。可先在“环境隔离”中建立实例副本。" : "Shared mode already reads vanilla designs directly, so nothing needs to be synced. Create an isolated instance first.";
+        if (text.contains("CACHE_TREE_INVALID")) return zh ? "纹理缓存里有链接或异常条目，无法安全清理。请检查缓存目录后重试。" : "The texture cache contains linked or unexpected items and cannot be cleared safely. Inspect the cache folder and try again.";
         if (text.contains("SYNC_LINK_UNSUPPORTED") || text.contains("SYNC_SOURCE_INVALID") || text.contains("SYNC_TARGET_INVALID"))
             return zh ? "原版数据里有链接或结构异常的条目，无法安全同步。请改成普通文件夹后重试。" : "The vanilla data contains linked or unexpected items that cannot be synced safely. Replace them with regular folders and try again.";
         if (text.contains("CONFIG_INVALID") || text.contains("ENTRY_MODIFIED") || text.contains("INSTANCE_NOT_FRESH"))

@@ -4,7 +4,7 @@
 
 Acbric 将 Fabric Loader 与《Airships: Conquer the Skies》连接起来，让 Java MOD 通过 API、事件和 Mixin 扩展游戏，同时兼容原版 JSON MOD。
 
-当前开发版为 **0.3.8**。版本以 [fabric.mod.json](src/apiMod/resources/fabric.mod.json) 为准；完整历史见[改动记录](docs/CHANGELOG.zh-CN.md)。
+当前开发版为 **0.3.10**。版本以 [fabric.mod.json](src/apiMod/resources/fabric.mod.json) 为准；完整历史见[改动记录](docs/CHANGELOG.zh-CN.md)。
 
 当前编译基线为《Airships: Conquer the Skies》**1.2.15.3**，并兼容 1.2.15.2；其他游戏版本不保证可用。
 

@@ -21,13 +21,14 @@ The native Server does not authenticate sender fields in custom messages. IDs, s
 | `DIFFERENT` | Verifiable code differences, with per-mod/field details |
 | `UNVERIFIABLE` | Unverifiable/oversized manifest, or contradictory comparison results |
 | `TIMED_OUT` | No valid response before the deadline; an older framework or invalid/unsupported traffic can cause this |
+| `SEND_REJECTED` | The native send call rejected this client's request; retry is delayed and uses a fresh challenge |
 | `CLOSED` | Permanently closed; member records released |
 
-Immutable snapshots expose per-peer status, attempt count, last confirmed remote session and comparison details. Local problems take priority as `UNVERIFIABLE`; otherwise aggregation uses `UNVERIFIABLE`, `DIFFERENT`, `TIMED_OUT`, `CHECKING`, then `CODE_MATCH`. Per-peer records preserve simultaneous problems.
+Immutable snapshots expose per-peer status, attempt count, last confirmed remote session and comparison details. Local problems take priority as `UNVERIFIABLE`; otherwise aggregation uses `UNVERIFIABLE`, `DIFFERENT`, `SEND_REJECTED`, `TIMED_OUT`, `CHECKING`, then `CODE_MATCH`. Per-peer records preserve simultaneous problems.
 
 - Changing the room ID or the local ID restarts the exchange with a new session and challenges; a member-set change only adds or removes check targets — this machine's token and the confirmed peers' sessions are kept, and reordering members does not reset timers. A new player entering the room therefore no longer makes everyone check again.
 - Disconnect/rebind creates a new session even if IDs are unchanged. Native internal reconnect can preserve IDs: the adapter must explicitly report disconnect or call `restart`.
-- Requests retry every 2 seconds, at most 5 attempts, with a 10-second deadline measured from the start of that peer check. Failed sends still consume attempts. A stalled timer does not burst-send missed retries.
+- Requests retry every 2 seconds, at most 5 attempts, with a 10-second deadline measured from the first request actually sent; creating context alone does not start the clock. If the native send call rejects the request, the peer enters `SEND_REJECTED` and automatically restarts with a fresh challenge after 2 seconds instead of reporting a peer timeout. A stalled timer does not burst-send missed retries.
 - After a round times out the next round opens **automatically** without manual intervention: the wait backs off with the number of failed rounds (5, 10, 20, 30 seconds, then a fixed 30 seconds) on the same session token, so it neither drags other members' preparation down nor triggers a new room batch. Late responses and requests still cannot restore the previous round's result.
 - Matching evidence expires after 30 seconds and must be revalidated. Duplicate responses never extend its lease. Difference/unverifiable states remain blocking until explicit retry or context changes.
 - A valid request carrying a different session from a previously confirmed peer conservatively triggers a new check. A delayed old request may cause rechecking, but cannot directly restore an old successful result.
@@ -57,7 +58,7 @@ Parsing rejects unknown fields/versions, duplicate keys, wrong types, floating-p
 1. Call from one thread with a monotonic nonnegative millisecond clock. Tick and obtain fresh snapshots regularly; after a pause, advance time before considering any gate.
 2. Obtain context from the current connection's native welcome/member frames. Filter stale connections, rooms and out-of-order outer frames. Use welcome metadata to exclude public chat; native LAN campaigns also use room 0. Context errors such as oversized rosters must remain unconfirmed.
 3. Pass the actual outer frame's room/history metadata into `receive`, not values claimed inside the custom packet.
-4. Send returned texts as ordinary room messages and treat native send failures as unconfirmed attempts, never successful checks. Do not enable history storage or global broadcast.
+4. Send returned texts as ordinary room messages and treat native send failures as unconfirmed attempts, never successful checks. Report a rejected request with the exact packet so the session can enter `SEND_REJECTED`; do not enable history storage or global broadcast.
 5. Consume only the reserved framework message type. Preserve native message/member/room handling, avoid duplicate Client polling, and keep these packets out of the campaign command interpreter.
 6. Implement separate coordinated ready/start invalidation and final checks. Local `CODE_MATCH` is not room-wide agreement. Host changes, multiple start entry points and early construction of loaded worlds are addressed by the separate lobby adapter; see its scope and validation limits.
 

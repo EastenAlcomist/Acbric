@@ -1,4 +1,4 @@
-Acbric 简明使用流程 - 0.3.8
+Acbric 简明使用流程 - 0.3.10
 
 1. 完整解压发行包，双击 Acbric.exe。不要只移动 EXE。
    默认发行包已携带 Java 21 runtime，不需要另外安装 Java。

@@ -1,6 +1,6 @@
 # Building and testing
 
-[中文](BUILDING.zh-CN.md) · Applies to the current `0.3.8` source
+[中文](BUILDING.zh-CN.md) · Applies to the current `0.3.10` source
 
 ## Cheat sheet
 

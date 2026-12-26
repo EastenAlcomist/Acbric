@@ -2,7 +2,7 @@
 
 ## 当前范围
 
-- 当前源码/API：`0.3.8`，尚未发布稳定版。版本以 `src/apiMod/resources/fabric.mod.json` 为准。
+- 当前源码/API：`0.3.10`，尚未发布稳定版。版本以 `src/apiMod/resources/fabric.mod.json` 为准。
 - 2026-11-27：原版 MOD 的 `AcbricMod/*.jar` 内嵌 ACMOD 发现、行后缀、启用复制与停用项移除已并入 API 默认实现；本地与 Steam 原版 MOD 都扫描。独立 `acbric_embedded_mods` 已由默认 API 取代，不应同时安装。
 - 编译基线：游戏 1.2.15.3；运行期兼容 1.2.15.2。其他游戏版本不保证可用。
 - 开始工作先检查 Git 分支和本地修改，保留用户已有改动。未经用户要求不提交、不推送、不删除构建产物。

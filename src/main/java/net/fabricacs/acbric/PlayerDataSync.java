@@ -15,8 +15,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 final class PlayerDataSync {
+    /** 镜像范围；只同步设计仍是单向镜像，不改变实例的共享/隔离模式。 */
+    enum Scope { FULL, DESIGNS }
     /** 备份目录名；位于实例 userdata 下，本身不在镜像的固定子目录列表里。 */
     static final String BACKUP = ".acbric-sync-backup";
+    static final List<String> DESIGN_TREES = List.of("ships", "buildings", "landships");
     /** 镜像到实例 userdata 的子目录：存档、设计（舰船/建筑/陆行舰）、战役、任务与录像。 */
     static final List<String> USERDATA_TREES = List.of(
             "saves", "ships", "buildings", "landships", "combats", "missions", "recordings", "recordingsArchive");
@@ -46,45 +49,62 @@ final class PlayerDataSync {
 
     /** 只读预览：给出源目录与复制/移除条目数，不写入任何文件，也不要求游戏已关闭。 */
     static Preview preview(Path source, Path install, Path instance, Path mods) throws IOException {
-        Scan scan = scan(source, install, instance, mods);
+        return preview(source, install, instance, mods, Scope.FULL);
+    }
+
+    static Preview preview(Path source, Path install, Path instance, Path mods, Scope scope) throws IOException {
+        Scan scan = scan(source, install, instance, mods, scope);
         return new Preview(source, scan.copies().size(), scan.removes().size());
     }
 
-    /** 持实例锁与共用 MOD 锁执行镜像；任一锁被占用说明游戏仍在运行，此时不做任何写入。 */
+    /** 持实例锁执行镜像；完整隔离还持共用 MOD 锁，只同步设计不接触 MOD。 */
     static Result sync(Path source, Path install, Path instance, Path mods) throws IOException {
-        try (var lease = ExternalPreflight.InstanceLease.open(install, instance);
-             var shared = ExternalMods.open(mods, install, instance)) {
-            Scan scan = scan(source, install, instance, mods);
-            Path root = instance.resolve(USERDATA).resolve(BACKUP);
-            Path backup = root.resolve(fresh(root));
-            long removed = 0, replaced = 0;
-            for (Path path : scan.removes()) { relocate(path, backup.resolve(location(path, instance, mods))); removed++; }
-            for (Copy copy : scan.copies()) {
-                if (Files.exists(copy.to(), LinkOption.NOFOLLOW_LINKS)) { relocate(copy.to(), backup.resolve(location(copy.to(), instance, mods))); replaced++; }
-                Files.createDirectories(copy.to().getParent());
-                Files.copy(copy.from(), copy.to(), StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
-                // 原版可能留下只读文件；同步后的副本保持可管理，否则下次覆盖会被拒绝。
-                copy.to().toFile().setWritable(true);
+        return sync(source, install, instance, mods, Scope.FULL);
+    }
+
+    static Result sync(Path source, Path install, Path instance, Path mods, Scope scope) throws IOException {
+        try (var lease = ExternalPreflight.InstanceLease.open(install, instance)) {
+            if (scope == Scope.FULL) try (var shared = ExternalMods.open(mods, install, instance)) {
+                return mirror(source, install, instance, mods, scope);
             }
-            return new Result(scan.copies().size(), removed, removed + replaced == 0 ? null : backup);
+            return mirror(source, install, instance, mods, scope);
         }
     }
 
+    private static Result mirror(Path source, Path install, Path instance, Path mods, Scope scope) throws IOException {
+        Scan scan = scan(source, install, instance, mods, scope);
+        Path root = instance.resolve(USERDATA).resolve(BACKUP);
+        Path backup = root.resolve(fresh(root));
+        long removed = 0, replaced = 0;
+        for (Path path : scan.removes()) { relocate(path, backup.resolve(location(path, instance, mods))); removed++; }
+        for (Copy copy : scan.copies()) {
+            if (Files.exists(copy.to(), LinkOption.NOFOLLOW_LINKS)) { relocate(copy.to(), backup.resolve(location(copy.to(), instance, mods))); replaced++; }
+            Files.createDirectories(copy.to().getParent());
+            Files.copy(copy.from(), copy.to(), StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+            // 原版可能留下只读文件；同步后的副本保持可管理，否则下次覆盖会被拒绝。
+            copy.to().toFile().setWritable(true);
+        }
+        return new Result(scan.copies().size(), removed, removed + replaced == 0 ? null : backup);
+    }
+
     /** 扫描：源侧内容不同的文件需要复制，目标侧多出的条目需要移除。 */
-    private static Scan scan(Path source, Path install, Path instance, Path mods) throws IOException {
+    private static Scan scan(Path source, Path install, Path instance, Path mods, Scope scope) throws IOException {
         if (!Files.isDirectory(source))
             throw ExternalGameInstallation.failure("VANILLA_DATA_MISSING", "No vanilla data folder: " + source, "没有找到原版数据文件夹: " + source);
         Path userdata = instance.resolve(USERDATA);
-        ExternalMods.validate(mods, install, instance);
         // 目标根沿用既有的链接拒绝规则；源目录属于玩家自己的原版数据，只检查其中的条目。
-        for (Path root : new Path[]{userdata, mods}) {
+        List<Path> targets = scope == Scope.FULL ? List.of(userdata, mods) : List.of(userdata);
+        if (scope == Scope.FULL) ExternalMods.validate(mods, install, instance);
+        for (Path root : targets) {
             ModSelection.rejectLinks(root);
             if (Files.exists(root) && !Files.isDirectory(root))
                 throw ExternalGameInstallation.failure("SYNC_TARGET_INVALID", "Not a folder: " + root, "同步目标不是文件夹: " + root);
         }
         List<Copy> copies = new ArrayList<>(); List<Path> removes = new ArrayList<>();
-        for (String name : USERDATA_TREES) tree(source.resolve(name), userdata.resolve(name), copies, removes);
-        nativeMods(source.resolve(MODS_TREE), mods, copies, removes);
+        for (String name : scope == Scope.DESIGNS ? DESIGN_TREES : USERDATA_TREES) {
+            tree(source.resolve(name), userdata.resolve(name), copies, removes);
+        }
+        if (scope == Scope.FULL) nativeMods(source.resolve(MODS_TREE), mods, copies, removes);
         return new Scan(List.copyOf(copies), List.copyOf(removes));
     }
 

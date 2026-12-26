@@ -2,7 +2,7 @@
 
 [English](CAMPAIGN_DATA.md) | **中文**
 
-适用于 `acbric_api 0.3.8`。按 MOD ID 保存战役级共享 JSON 数据；不会自动收集 Java 字段、发送网络消息，也不会自动给舰船或城市增加属性存储。存档预检查与显式转换见[旧档转换](RULE_SAVE_MIGRATION.zh-CN.md)，共享玩法声明见[共享规则](SHARED_RULES.zh-CN.md)。
+适用于 `acbric_api 0.3.10`。按 MOD ID 保存战役级共享 JSON 数据；不会自动收集 Java 字段、发送网络消息，也不会自动给舰船或城市增加属性存储。存档预检查与显式转换见[旧档转换](RULE_SAVE_MIGRATION.zh-CN.md)，共享玩法声明见[共享规则](SHARED_RULES.zh-CN.md)。
 
 ## 获取接口与生命周期
 

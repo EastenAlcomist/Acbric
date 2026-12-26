@@ -4,7 +4,7 @@
 
 当前文档导航：[开发流程](DEVELOPMENT.zh-CN.md)、[命令 API](COMMANDS.zh-CN.md)、[开发者工具与诊断](DEVELOPER_TOOLS.zh-CN.md)。
 
-适用版本：**`acbric_api 0.3.8`**。本文以当前源码为准，版本变化见[改动记录](CHANGELOG.zh-CN.md)。
+适用版本：**`acbric_api 0.3.10`**。本文以当前源码为准，版本变化见[改动记录](CHANGELOG.zh-CN.md)。
 
 - 安装、编译和启动：[构建指南](BUILDING.zh-CN.md)。
 - UI 事件的英文契约：[EVENTS.md](EVENTS.md)。

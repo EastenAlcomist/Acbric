@@ -2,7 +2,7 @@
 
 [English](MOD_MANAGEMENT.md) | **中文**
 
-适用于 `acbric_api 0.3.8`。MOD 界面提供 Java/Fabric MOD 的启用与停用。**修改在下次启动生效；启动器与 API 必须来自同一发行版。** 不卸载当前进程中的类或 Mixin，不删除、改名或移动 MOD 归档。
+适用于 `acbric_api 0.3.10`。MOD 界面提供 Java/Fabric MOD 的启用与停用。**修改在下次启动生效；启动器与 API 必须来自同一发行版。** 不卸载当前进程中的类或 Mixin，不删除、改名或移动 MOD 归档。
 
 ## Java MOD 多语言描述
 

@@ -1,6 +1,6 @@
 # Developer tools and console
 
-[中文](DEVELOPER_TOOLS.zh-CN.md) · Applies to `acbric_api 0.3.8`.
+[中文](DEVELOPER_TOOLS.zh-CN.md) · Applies to `acbric_api 0.3.10`.
 
 Open **Mods → Acbric API → Details → Developer tools / Console**. These are built into the framework; no example MOD is required. UI follows the game's current language, supporting English and Chinese (`chi`, `zh`, `zho`); other languages fall back to English. Reopen a window after changing language. Press the **backtick / tilde key** below Esc and left of 1 (physical `GRAVE`; Shift is optional) to open the console with the command field focused. The opening key is consumed. Ctrl/Alt/Meta combinations, inactive displays, native error/help/chat overlays and existing Acbric windows do not trigger it. This is a fixed entry point, not a general key-binding API.
 
@@ -35,6 +35,6 @@ All five require `ACTIVE_SCREEN`. The help/completion data comes from command de
 
 `DeveloperDiagnostics.export()` must start on the game thread. It captures plain JSON before scheduling I/O and returns `CompletableFuture<Path>`. Only one export runs at a time; failures/busy state complete exceptionally and produce a diagnostic message. Do not call `.get()`/`.join()` from the game thread in normal MOD code, and do not touch UI/game objects from a future callback. Closing the console does not cancel export.
 
-Output is `game/logs/acbric/exports/acbric-diagnostics-<UUID>.zip`, relative to the Fabric game directory. It contains snapshot/messages JSON (≤4 MiB each), a bilingual README and the current session's available `launch.properties`, `startup.json`, `code-manifest.json`, `runtime-events.jsonl` (≤1 MiB each). Missing, oversized or inaccessible reports are listed as unavailable; older sessions are not substituted. Reads may have different timestamps. Linked/special filesystem nodes are refused; a failed export removes its partial ZIP. No arbitrary export destination or attachment path is accepted by the public API.
+Output is `game/logs/acbric/exports/acbric-diagnostics-<UUID>.zip`, relative to the Fabric game directory. It contains snapshot/messages JSON (≤4 MiB each), a bilingual README, the current session's available `launch.properties`, `startup.json`, `code-manifest.json`, `runtime-events.jsonl` (≤1 MiB each), and the active game's `log.txt` at ZIP root (≤1 MiB). The game-log path is captured on the game thread before background export; only that fixed relative file is attached. Missing, oversized or inaccessible files are listed as unavailable; older sessions are not substituted. Reads may have different timestamps. Linked/special filesystem nodes are refused; a failed export removes its partial ZIP. No arbitrary export destination or attachment path is accepted by the public API.
 
 The package omits saves, config files and game resources. It still contains local paths, MOD identities, command input/results and error messages: inspect it before sharing. The framework never uploads it. JSON/report layout and `impl` classes are internal formats; consume the public records instead. Startup file details: [DIAGNOSTICS.md](DIAGNOSTICS.md).

@@ -55,6 +55,34 @@ public final class CodeHandshakeRegression {
         check(state(a, 30_000) == CodeHandshakeSession.State.CODE_MATCH, "expired lease can be revalidated");
         check(snapshot.state() == CodeHandshakeSession.State.CODE_MATCH && snapshot.peers().get(2).attempts() == 1, "old snapshot remains stable");
 
+        var waiting = session(1, good);
+        check(state(waiting, 10_000) == CodeHandshakeSession.State.CHECKING && waiting.snapshot(10_000).peers().get(2).attempts() == 0,
+                "context creation alone does not start the timeout before a request is sent");
+        String delayed = first(waiting, 10_000);
+        check(!delayed.isEmpty() && state(waiting, 19_999) == CodeHandshakeSession.State.CHECKING,
+                "timeout starts when the first request is actually sent");
+        check(state(waiting, 20_000) == CodeHandshakeSession.State.TIMED_OUT, "ten-second deadline is measured from the first send");
+
+        var rejected = session(1, good); var rejectedPeer = session(2, good);
+        String rejectedRequest = first(rejected, 0);
+        JSONObject staleChallenge = new JSONObject(rejectedRequest).put("challenge", UUID.randomUUID().toString());
+        check(!rejected.sendRejected(staleChallenge.toString(), 0) && state(rejected, 0) == CodeHandshakeSession.State.CHECKING,
+                "unrelated or stale request cannot mark a live send as rejected");
+        check(rejected.sendRejected(rejectedRequest, 0) && state(rejected, 0) == CodeHandshakeSession.State.SEND_REJECTED
+                && rejected.snapshot(0).peers().get(2).state() == CodeHandshakeSession.State.SEND_REJECTED,
+                "native send rejection is reported as SEND_REJECTED rather than peer timeout");
+        check(rejected.tick(1_999).isEmpty(), "send rejection waits for the bounded retry delay");
+        List<String> afterReject = rejected.tick(2_000);
+        check(afterReject.size() == 1 && !CodeHandshakeProtocol.decode(afterReject.getFirst()).challenge()
+                        .equals(CodeHandshakeProtocol.decode(rejectedRequest).challenge()),
+                "send rejection reset uses a fresh challenge");
+        check(!rejected.sendRejected(rejectedRequest, 2_000) && state(rejected, 2_000) == CodeHandshakeSession.State.CHECKING,
+                "late rejection notification cannot disrupt the retried challenge");
+        String retryResponse = reply(rejectedPeer, afterReject.getFirst(), 2_000);
+        check(!rejected.sendRejected(retryResponse, 2_000), "response send failures do not poison the request state");
+        rejected.receive(retryResponse, 10, false, 2_000);
+        check(state(rejected, 2_000) == CodeHandshakeSession.State.CODE_MATCH, "send-rejected handshake recovers to CODE_MATCH");
+
         var timeout = session(1, good); var silent = session(2, good);
         String lost = first(timeout, 0), late = reply(silent, lost, 0);
         check(timeout.tick(1_999).isEmpty(), "retry interval enforced");
